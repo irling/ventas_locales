@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="es">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Venta por mudanza</title>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            color-scheme: light dark;
+            --bg: #eef0f3;
+            --card: #fff;
+            --ink: #17212b;
+            --blue: #2450c8;
+            --tag: #ffd23f
+        }
+
+        @media(prefers-color-scheme:dark) {
+            :root {
+                --bg: #12171e;
+                --card: #1c242e;
+                --ink: #edf1f5;
+                --blue: #5b82ee
+            }
+        }
+
+        * {
+            box-sizing: border-box
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--ink);
+            font: 16px/1.45 'Bricolage Grotesque', sans-serif
+        }
+
+        header,
+        main {
+            max-width: 1000px;
+            margin: auto;
+            padding: 16px
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap
+        }
+
+        h1 {
+            font-size: clamp(2rem, 7vw, 3.2rem);
+            line-height: 1.05;
+            margin: 8px 0
+        }
+
+        button,
+        .btn,
+        input,
+        select,
+        textarea {
+            font: inherit;
+            border-radius: 8px;
+            padding: 10px 14px;
+            border: 1px solid #8886;
+            background: var(--card);
+            color: var(--ink)
+        }
+
+        button,
+        .btn {
+            cursor: pointer;
+            font-weight: 600;
+            text-decoration: none;
+            display: inline-block
+        }
+
+        .main {
+            background: var(--blue);
+            border-color: var(--blue);
+            color: #fff
+        }
+
+        .wa {
+            background: #0f7a4a;
+            border-color: #0f7a4a;
+            color: #fff
+        }
+
+        input,
+        select,
+        textarea {
+            width: 100%;
+            margin: 5px 0
+        }
+
+        #grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: 16px
+        }
+
+        article {
+            background: var(--card);
+            border-radius: 12px;
+            padding: 12px
+        }
+
+        .ph {
+            display: flex;
+            overflow-x: auto;
+            scroll-snap-type: x mandatory;
+            aspect-ratio: 4/3;
+            border-radius: 8px;
+            background: #8882
+        }
+
+        .ph img {
+            width: 100%;
+            flex: none;
+            object-fit: cover;
+            scroll-snap-align: start
+        }
+
+        .price {
+            display: inline-block;
+            background: var(--tag);
+            color: #17212b;
+            font-weight: 800;
+            font-size: 1.25rem;
+            padding: 4px 14px 4px 24px;
+            clip-path: polygon(14px 0, 100% 0, 100% 100%, 14px 100%, 0 50%)
+        }
+
+        .row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 8px
+        }
+
+        .sold .ph {
+            filter: grayscale(1);
+            opacity: .5
+        }
+
+        .center {
+            max-width: 420px;
+            margin: 32px auto
+        }
+
+        dialog {
+            background: var(--card);
+            color: var(--ink);
+            border: 0;
+            border-radius: 12px;
+            width: min(440px, 94vw)
+        }
+
+        #qr {
+            background: #fff;
+            padding: 16px;
+            width: max-content;
+            margin: auto
+        }
+    </style>
+</head>
+
+<body>
+    <header><strong id="title">Venta por mudanza</strong>
+        <nav id="nav"></nav>
+    </header>
+    <main id="app"></main>
+    <dialog id="dlg"></dialog>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script>
+        // === PEGA AQUÍ TUS DATOS DE SUPABASE ===
+        const URL_SB = 'https://siujrlaazdhoewqntbek.supabase.co', KEY = 'sb_publishable_Jf0CAYW93G1SvIyUfESFwA_L3VEIlQO';
+        const sb = supabase.createClient(URL_SB, KEY), $ = s => document.querySelector(s);
+        const esc = t => String(t ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+        const img = p => sb.storage.from('fotos').getPublicUrl(p).data.publicUrl;
+        let me = null, shop = null, items = [], mine = false;
+        const ok = r => {if (r.error) {alert('No se pudo completar: ' + r.error.message); throw r.error} return r.data};
+        const close_ = '<button type="button" onclick="dlg.close()">Cerrar</button>';
+        function modal(html, submit) {
+            const d = $('#dlg'); d.innerHTML = '<form>' + html + '<div class="row">' + (submit ? '<button class="main">Guardar</button>' : '') + close_ + '</div></form>';
+            d.querySelector('form').onsubmit = async e => {e.preventDefault(); const b = e.submitter; b.disabled = true; try {await submit(new FormData(e.target))} finally {b.disabled = false} }; if (!d.open) d.showModal()
+        }
+
+        function home(msg) {
+            $('#nav').innerHTML = ''; $('#app').innerHTML = `<div class="center"><h1>Ingrese para ver productos</h1><p>${msg || 'Escanea el QR del vendedor o escribe su código.'}</p>
+<input id="code" placeholder="Código del vendedor"><button class="main" onclick="const c=$('#code').value.trim();if(c)location.search='?v='+encodeURIComponent(c)">Ver productos</button>
+<p><button onclick="auth()">Soy vendedor</button></p></div>`}
+        function auth() {
+            modal(`<h3>Cuenta de vendedor</h3><input name="email" type="email" placeholder="Correo (tu usuario)" required><input name="pass" type="password" placeholder="Contraseña (mín. 8)" minlength="8">
+<label><input type="radio" name="m" value="in" checked style="width:auto"> Ingresar</label> <label><input type="radio" name="m" value="up" style="width:auto"> Crear cuenta</label> <label><input type="radio" name="m" value="re" style="width:auto"> Olvidé mi clave</label>`,
+                async f => {
+                    const email = f.get('email'), password = f.get('pass'), m = f.get('m');
+                    if (m == 're') {ok(await sb.auth.resetPasswordForEmail(email, {redirectTo: location.origin + location.pathname})); return alert('Revisa tu correo.')}
+                    const d = ok(m == 'up' ? await sb.auth.signUp({email, password}) : await sb.auth.signInWithPassword({email, password}));
+                    if (!d.session) return alert('Confirma tu correo y luego ingresa.'); location.href = location.pathname
+                })
+        }
+
+        function profile() {
+            modal(`<h3>Datos de tu tienda</h3><input name="name" placeholder="Nombre de la tienda" required value="${esc(me?.name)}"><input name="wa" placeholder="WhatsApp con código de país: 51987654321" pattern="[0-9]{8,15}" required value="${esc(me?.whatsapp)}">`,
+                async f => {const {data: {user}} = await sb.auth.getUser(); ok(await sb.from('sellers').upsert({id: user.id, name: f.get('name'), whatsapp: f.get('wa')})); location.reload()})
+        }
+
+        async function panel() {
+            mine = true; shop = me; items = ok(await sb.from('products').select().order('created_at', {ascending: false}));
+            $('#nav').innerHTML = `<button class="main" onclick="edit()">Publicar producto</button> <button onclick="qr()">Mi QR</button> <button onclick="profile()">Mis datos</button> <button onclick="sb.auth.signOut().then(()=>location.reload())">Salir</button>`; catalog()
+        }
+        function catalog() {
+            $('#title').textContent = shop.name;
+            const cats = [...new Set(items.map(p => p.category))];
+            $('#app').innerHTML = `<h1>${mine ? 'Mis productos' : 'Todo debe irse: nos mudamos'}</h1><div class="row"><input id="q" placeholder="Buscar" oninput="draw()"><select id="cat" onchange="draw()"><option value="">Todas las categorías</option>${cats.map(c => `<option>${esc(c)}</option>`).join('')}</select></div><div id="grid"></div>`; draw()
+        }
+        function draw() {
+            const q = $('#q').value.toLowerCase(), c = $('#cat').value;
+            $('#grid').innerHTML = items.filter(p => (!c || p.category == c) && (p.name + ' ' + (p.description || '')).toLowerCase().includes(q)).map(p => {
+                const text = encodeURIComponent(`Hola, me interesa: ${p.name}`);
+                return `<article class="${p.status == 'vendido' ? 'sold' : ''}"><div class="ph">${p.photos.map(f => `<img loading="lazy" alt="${esc(p.name)}" src="${esc(img(f))}">`).join('')}</div>
+ <h3>${esc(p.name)}</h3><span class="price">${p.price == null ? 'Negociable' : 'S/ ' + Number(p.price).toFixed(2)}</span><p>${esc(p.description)}</p>
+ <small>${esc(p.category)}, ${esc(p.condition)}. <b>${p.status}${p.hidden ? ' (oculto)' : ''}</b></small><div class="row">${mine ?
+                        `<select aria-label="Estado" onchange="set('${p.id}',{status:this.value})">${['disponible', 'reservado', 'vendido'].map(s => `<option ${s == p.status ? 'selected' : ''}>${s}</option>`).join('')}</select>
+ <button onclick="edit('${p.id}')">Editar</button><button onclick="set('${p.id}',{hidden:${!p.hidden}})">${p.hidden ? 'Mostrar' : 'Ocultar'}</button><button onclick="del('${p.id}')">Eliminar</button>`
+                        : p.status == 'vendido' ? '' : `<a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/${esc(shop.whatsapp)}?text=${text}">Consultar por WhatsApp</a>`}</div></article>`
+            }).join('') || '<p>No hay productos para mostrar.</p>'
+        }
+        async function set(id, v) {ok(await sb.from('products').update(v).eq('id', id)); panel()}
+        async function del(id) {if (!confirm('¿Eliminar este producto?')) return; const p = items.find(x => x.id == id); ok(await sb.from('products').delete().eq('id', id)); if (p.photos.length) await sb.storage.from('fotos').remove(p.photos); panel()}
+        async function shrink(file) {const b = await createImageBitmap(file), k = Math.min(1, 1200 / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = b.width * k; c.height = b.height * k; c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); return new Promise(r => c.toBlob(r, 'image/jpeg', .8))}
+        function edit(id) {
+            const p = items.find(x => x.id == id) || {};
+            modal(`<h3>${id ? 'Editar' : 'Publicar'} producto</h3><input name="name" placeholder="Nombre" required value="${esc(p.name)}"><textarea name="description" placeholder="Descripción">${esc(p.description)}</textarea>
+ <input name="price" type="number" min="0" step="0.01" placeholder="Precio S/ (vacío = negociable)" value="${p.price ?? ''}"><input name="category" placeholder="Categoría: muebles, cocina, decoración" required value="${esc(p.category)}">
+ <select name="condition">${['Usado', 'Como nuevo', 'Con detalles'].map(s => `<option ${s == p.condition ? 'selected' : ''}>${s}</option>`).join('')}</select>
+ <label>Fotos (hasta 4${id ? '; reemplazan las actuales' : ''})<input name="ph" type="file" accept="image/*" multiple ${id ? '' : 'required'}></label>`,
+                async f => {
+                    const files = f.getAll('ph').filter(x => x.size).slice(0, 4), v = {name: f.get('name'), description: f.get('description'), price: f.get('price') === '' ? null : +f.get('price'), category: f.get('category').trim().toLowerCase(), condition: f.get('condition')};
+                    if (files.length) {v.photos = []; for (const x of files) {const path = `${me.id}/${crypto.randomUUID()}.jpg`; ok(await sb.storage.from('fotos').upload(path, await shrink(x), {contentType: 'image/jpeg'})); v.photos.push(path)} }
+                    ok(id ? await sb.from('products').update(v).eq('id', id) : await sb.from('products').insert(v));
+                    if (id && v.photos && p.photos.length) await sb.storage.from('fotos').remove(p.photos); $('#dlg').close(); panel()
+                })
+        }
+
+        function qr() {
+            const link = location.origin + location.pathname + '?v=' + me.code;
+            modal(`<h3>Tu QR ${me.active ? 'está activo' : 'está vencido'}</h3><div id="qr"></div><input readonly value="${esc(link)}" onclick="this.select()"><div class="row">
+ <button type="button" onclick="qrSet({active:${!me.active}})">${me.active ? 'Marcar como vencido' : 'Reactivar'}</button><button type="button" onclick="renew()">Generar QR nuevo</button></div>`);
+            new QRCode($('#qr'), {text: link, width: 220, height: 220})
+        }
+        async function qrSet(v) {me = ok(await sb.from('sellers').update(v).eq('id', me.id).select().single()); shop = me; qr()}
+        function renew() {if (confirm('El QR anterior dejará de funcionar. ¿Continuar?')) qrSet({code: crypto.randomUUID().replace(/-/g, '').slice(0, 16), active: true})}
+
+        sb.auth.onAuthStateChange(e => {if (e == 'PASSWORD_RECOVERY') setTimeout(() => modal('<h3>Nueva contraseña</h3><input name="p" type="password" minlength="8" required>', async f => {ok(await sb.auth.updateUser({password: f.get('p')})); $('#dlg').close()}))});
+        (async () => {
+            const code = new URLSearchParams(location.search).get('v');
+            if (code) {const d = ok(await sb.rpc('catalogo', {c: code})); if (!d) return home('Este código no existe o ya venció.'); shop = d.seller; items = d.items; return catalog()}
+            const {data: {session}} = await sb.auth.getSession(); if (!session) return home();
+            me = ok(await sb.from('sellers').select().eq('id', session.user.id).maybeSingle()); if (me) panel(); else {home(); profile()}
+        })();
+    </script>
+</body>
+
+</html>
